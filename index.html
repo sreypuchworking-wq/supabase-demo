@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Supabase Demo</title>
+</head>
+
+<body>
+
+  <h1>Todo List</h1>
+  <h3>Add Todo</h3>
+
+  <input id="taskInput" type="text" placeholder="Enter task..." />
+
+  <button onclick="addTodo()">Add</button>
+  <ul id="list"></ul>
+
+  <script type="module">
+
+    import { createClient }
+    from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+
+    // PASTE YOUR URL HERE
+    const supabaseUrl =
+      'https://cfksyghimermfsfjomft.supabase.co'
+
+    // PASTE YOUR anon KEY HERE
+    const supabaseKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNma3N5Z2hpbWVybWZzZmpvbWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NDQyOTAsImV4cCI6MjA5NDAyMDI5MH0.03sjJP7gpvrfPtKGzSE_mI348T-VgTNraA5d5rTCHmw'
+
+    const supabase =
+      createClient(supabaseUrl, supabaseKey)
+
+    async function addTodo() {
+
+      const input = document.getElementById('taskInput')
+
+      const task = input.value
+
+      if (!task) return
+
+      const { data, error } = await supabase
+        .from('todos')
+        .insert([
+          { task: task }
+        ])
+
+      console.log('INSERT:', data)
+      console.log('ERROR:', error)
+
+      input.value = ''
+
+      loadTodos()
+    }
+   async function loadTodos() {
+
+      const { data, error } = await supabase
+        .from('todos')
+        .select('*')
+
+      const list = document.getElementById('list')
+
+      list.innerHTML = ''
+
+      data.forEach(todo => {
+
+        const li = document.createElement('li')
+
+        li.textContent = todo.task + ' '
+
+        const editBtn = document.createElement('button')
+        editBtn.textContent = '✏️'
+        editBtn.onclick = () => editTodo(todo.id, todo.task)
+
+        const delBtn = document.createElement('button')
+        delBtn.textContent = '❌'
+        delBtn.onclick = () => deleteTodo(todo.id)
+
+        li.appendChild(editBtn)
+        li.appendChild(delBtn)
+
+        list.appendChild(li)
+      })
+    }
+
+    function subscribeToChanges() {
+
+        supabase
+            .channel('todos-channel')
+            .on(
+            'postgres_changes',
+            {
+                event: '*',
+                schema: 'public',
+                table: 'todos'
+            },
+            (payload) => {
+                console.log('CHANGE:', payload)
+
+                // reload UI automatically
+                loadTodos()
+            }
+            )
+            .subscribe()
+    }
+
+    async function deleteTodo(id) {
+
+      const { data, error } = await supabase
+        .from('todos')
+        .delete()
+        .eq('id', id)
+
+      console.log('DELETE:', data)
+      console.log('ERROR:', error)
+
+      loadTodos()
+    }
+    async function editTodo(id, oldTask) {
+
+      const newTask = prompt('Edit todo:', oldTask)
+
+      if (!newTask) return
+
+      const { data, error } = await supabase
+        .from('todos')
+        .update({ task: newTask })
+        .eq('id', id)
+
+      console.log('UPDATE:', data)
+      console.log('ERROR:', error)
+
+      loadTodos()
+    }
+    window.addTodo = addTodo
+    window.deleteTodo = deleteTodo
+    window.editTodo = editTodo
+    loadTodos()
+    subscribeToChanges()
+    
+
+  </script>
+
+</body>
+</html>
