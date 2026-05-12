@@ -5,11 +5,20 @@
 </head>
 
 <body>
+    <h2>Login</h2>
 
-  <h1>Todo List</h1>
-  <h3>Add Todo</h3>
+    <input id="email" type="email" placeholder="Email" />
+    <input id="password" type="password" placeholder="Password" />
 
-  <input id="taskInput" type="text" placeholder="Enter task..." />
+    <button onclick="signUp()">Sign Up</button>
+    <button onclick="login()">Login</button>
+
+    <p id="user"></p>
+
+    <h1>Todo List</h1>
+    <h3>Add Todo</h3>
+
+    <input id="taskInput" type="text" placeholder="Enter task..." />
 
   <button onclick="addTodo()">Add</button>
   <ul id="list"></ul>
@@ -29,6 +38,37 @@
 
     const supabase =
       createClient(supabaseUrl, supabaseKey)
+
+    async function signUp() {
+
+        const email = document.getElementById('email').value
+        const password = document.getElementById('password').value
+
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password
+        })
+
+        console.log('SIGNUP:', data, error)
+
+        alert('Check your email to confirm account')
+    }
+
+    async function login() {
+
+        const email = document.getElementById('email').value
+        const password = document.getElementById('password').value
+
+        const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password
+        })
+
+        console.log('LOGIN:', data, error)
+
+        loadUser()
+        loadTodos()
+    }
 
     async function addTodo() {
 
@@ -51,7 +91,17 @@
 
       loadTodos()
     }
-   async function loadTodos() {
+    async function loadUser() {
+
+        const { data } = await supabase.auth.getUser()
+
+        const user = data?.user
+
+        document.getElementById('user').textContent =
+            user ? `Logged in: ${user.email}` : 'Not logged in'
+    }
+
+    async function loadTodos() {
 
       const { data, error } = await supabase
         .from('todos')
@@ -131,11 +181,19 @@
 
       loadTodos()
     }
+    window.signUp = signUp
+    window.login = login
     window.addTodo = addTodo
     window.deleteTodo = deleteTodo
     window.editTodo = editTodo
     loadTodos()
     subscribeToChanges()
+
+    supabase.auth.onAuthStateChange((event, session) => {
+        console.log('AUTH EVENT:', event)
+
+        loadUser()
+    })
     
 
   </script>
